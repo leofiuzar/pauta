@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pauta">
-<meta name="theme-color" content="#0b5cff">
+<meta name="theme-color" content="#5b5fc7">
 <title>Pauta - Jornalismo</title>
 <style>
-  :root{--bg:#f3f5f9;--card:#fff;--tx:#1b1f29;--mut:#6b7280;--bd:#d6dbe4;--pri:#0b5cff;--wa:#25d366}
+  :root{--bg:#f3f5f9;--card:#fff;--tx:#1b1f29;--mut:#6b7280;--bd:#d6dbe4;--pri:#0b5cff;--teams:#5b5fc7}
   @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#1a1f29;--tx:#eef1f6;--mut:#9aa3b2;--bd:#2c3341}}
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);
@@ -20,25 +20,27 @@
   .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-top:14px}
   label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 6px}
   label:first-child{margin-top:0}
-  input{width:100%;font-size:17px;padding:12px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--tx)}
-  input:focus{outline:2px solid var(--pri);border-color:transparent}
+  input,textarea{width:100%;font-size:17px;padding:12px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--tx);font-family:inherit}
+  textarea{resize:vertical;min-height:90px}
+  input:focus,textarea:focus{outline:2px solid var(--teams);border-color:transparent}
   .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700;margin-top:10px;cursor:pointer}
-  .wa{background:var(--wa);color:#fff}
+  .teams{background:var(--teams);color:#fff}
   .pri{background:var(--pri);color:#fff}
   .sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
   .msg{font-size:14px;margin-top:10px;min-height:18px;color:#d93025}
   .ok{color:#188038}
   .aviso{font-size:13px;color:var(--mut);background:var(--bg);border-radius:10px;padding:10px;margin-top:14px;display:none}
+  .destino{font-size:13px;color:var(--mut);margin-top:12px}
   pre{white-space:pre-wrap;font-family:inherit;font-size:14px;background:var(--bg);border-radius:10px;padding:12px;margin:0}
   details summary{cursor:pointer;font-weight:600}
-  small{color:var(--mut)}
+  small{color:var(--mut);display:block;margin-top:6px}
 </style>
 </head>
 <body>
 <header>
   <h1>📋 Pauta de Jornalismo</h1>
-  <p>Preencha e envie pelo WhatsApp</p>
-  <div id="avisoModo" class="aviso">⚠️ Modo de visualização: nomes e número salvos valem só enquanto esta página estiver aberta. Publique o arquivo (ex.: GitHub Pages) para salvar de forma permanente.</div>
+  <p>Preencha e envie pelo Microsoft Teams</p>
+  <div id="avisoModo" class="aviso">⚠️ Modo de visualização: destinatários e nomes salvos valem só enquanto esta página estiver aberta. Use o link publicado para salvar de forma permanente.</div>
 </header>
 
 <form id="f" class="card" novalidate>
@@ -56,10 +58,11 @@
   <label for="datahora">Data e hora</label>
   <input id="datahora" type="datetime-local">
 
+  <div id="destino" class="destino"></div>
   <div id="msg" class="msg" aria-live="polite"></div>
 
-  <button type="button" class="btn wa" id="btnContato">Enviar para o contato padrão</button>
-  <button type="button" class="btn pri" id="btnEscolher">Escolher contato ou grupo</button>
+  <button type="button" class="btn teams" id="btnTeams">Enviar pelo Teams</button>
+  <button type="button" class="btn pri" id="btnCompartilhar">Compartilhar (escolher chat ou canal)</button>
   <button type="button" class="btn sec" id="btnCopiar">Copiar texto</button>
   <button type="button" class="btn sec" id="btnLimpar">Limpar formulário</button>
 </form>
@@ -69,19 +72,26 @@
   <pre id="preview" style="margin-top:8px"></pre>
 </div>
 
-<details class="card">
+<details class="card" id="cfg">
   <summary>⚙️ Configurações</summary>
-  <label for="numero">Número do contato padrão (com DDI e DDD)</label>
-  <input id="numero" type="tel" inputmode="numeric" placeholder="5531999999999">
-  <small>Somente números. Ex.: 55 + 31 + número. Grupos não têm número: use "Escolher contato ou grupo".</small>
-  <button type="button" class="btn sec" id="btnSalvar">Salvar número</button>
+  <label for="emails">E-mails dos destinatários no Teams</label>
+  <textarea id="emails" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nome.sobrenome@g.globo&#10;outra.pessoa@g.globo"></textarea>
+  <small>Um por linha (ou separados por vírgula). Você entra no chat automaticamente, não precisa incluir seu e-mail. Com 2 ou mais destinatários, abre um chat em grupo.</small>
+
+  <label for="nomeChat">Nome do chat em grupo (opcional)</label>
+  <input id="nomeChat" autocomplete="off" placeholder="Ex.: Pautas BH">
+  <small>Usado só quando o chat em grupo ainda não existe.</small>
+
+  <button type="button" class="btn sec" id="btnSalvar">Salvar configurações</button>
 </details>
 
 <script>
 (function(){
   const $ = id => document.getElementById(id);
-  const K_NUM = 'pauta_numero', K_REP = 'pauta_reporters', K_CINE = 'pauta_cines';
+  const K_EMAILS = 'pauta_teams_emails', K_NOME = 'pauta_teams_nome';
+  const K_REP = 'pauta_reporters', K_CINE = 'pauta_cines';
   const msg = $('msg');
+  const RE_EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
   // Armazenamento seguro: usa localStorage quando permitido.
   // Em visualizadores com sandbox (OneDrive, Teams, pré-visualização), usa memória sem travar o app.
@@ -103,8 +113,8 @@
   })();
   if(!persistente) $('avisoModo').style.display = 'block';
 
-  // Abre o WhatsApp funcionando tanto na página publicada quanto dentro de visualizadores
-  function abrirWhatsApp(url){
+  // Abre o link funcionando tanto na página publicada quanto dentro de visualizadores
+  function abrirLink(url){
     let w = null;
     try{ w = window.open(url, '_blank'); }catch(e){}
     if(!w){
@@ -130,10 +140,26 @@
     const l = lerLista(k).filter(x => x.toLowerCase() !== valor.toLowerCase());
     l.unshift(valor); store.setItem(k, JSON.stringify(l.slice(0,30)));
   }
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
   function preencherDatalists(){
-    $('lst-reporter').innerHTML = lerLista(K_REP).map(n => `<option value="${n.replace(/"/g,'&quot;')}">`).join('');
-    $('lst-cine').innerHTML = lerLista(K_CINE).map(n => `<option value="${n.replace(/"/g,'&quot;')}">`).join('');
+    $('lst-reporter').innerHTML = lerLista(K_REP).map(n => `<option value="${esc(n)}">`).join('');
+    $('lst-cine').innerHTML = lerLista(K_CINE).map(n => `<option value="${esc(n)}">`).join('');
   }
+
+  // Destinatários
+  function separarEmails(txt){
+    return (txt || '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
+  }
+  function emailsSalvos(){ return separarEmails(store.getItem(K_EMAILS)); }
+  function mostrarDestino(){
+    const l = emailsSalvos();
+    const nome = (store.getItem(K_NOME) || '').trim();
+    if(!l.length){ $('destino').textContent = 'Destino: nenhum destinatário configurado (veja ⚙️ Configurações).'; return; }
+    $('destino').textContent = l.length === 1
+      ? `Destino: chat com ${l[0]}`
+      : `Destino: chat em grupo${nome ? ' "' + nome + '"' : ''} com ${l.length} pessoas`;
+  }
+
   function dados(){
     return {
       retranca: $('retranca').value.trim().toUpperCase(),
@@ -144,7 +170,7 @@
   }
   function texto(){
     const d = dados();
-    return `*📋 PAUTA*\n\n*Retranca:* ${d.retranca}\n*Repórter:* ${d.reporter}\n*Repórter cinematográfico:* ${d.cine}\n*Data e hora:* ${fmtData(d.dh)}`;
+    return `📋 PAUTA\n\nRetranca: ${d.retranca}\nRepórter: ${d.reporter}\nRepórter cinematográfico: ${d.cine}\nData e hora: ${fmtData(d.dh)}`;
   }
   function validar(){
     const d = dados(); const falta = [];
@@ -159,19 +185,33 @@
   function atualizar(){ $('preview').textContent = texto(); }
   function registrar(){ const d = dados(); salvarNaLista(K_REP, d.reporter); salvarNaLista(K_CINE, d.cine); preencherDatalists(); }
 
-  $('btnContato').addEventListener('click', () => {
+  // Link oficial do Teams: abre o chat com a mensagem já escrita (o envio é confirmado pelo usuário)
+  function linkTeams(){
+    const l = emailsSalvos();
+    const nome = (store.getItem(K_NOME) || '').trim();
+    let url = 'https://teams.microsoft.com/l/chat/0/0?users=' + l.map(encodeURIComponent).join(',');
+    if(l.length >= 2 && nome) url += '&topicName=' + encodeURIComponent(nome);
+    url += '&message=' + encodeURIComponent(texto());
+    return url;
+  }
+
+  $('btnTeams').addEventListener('click', () => {
     if(!validar()) return;
-    const num = (store.getItem(K_NUM) || '').replace(/\D/g,'');
-    if(num.length < 10){ aviso('Configure o número padrão em ⚙️ Configurações.'); return; }
+    if(!emailsSalvos().length){
+      aviso('Configure os e-mails dos destinatários em ⚙️ Configurações.');
+      $('cfg').open = true; return;
+    }
     registrar();
-    abrirWhatsApp(`https://wa.me/${num}?text=${encodeURIComponent(texto())}`);
+    abrirLink(linkTeams());
   });
 
-  $('btnEscolher').addEventListener('click', () => {
+  // Compartilhamento nativo do celular: permite escolher o Teams e qualquer chat ou canal
+  $('btnCompartilhar').addEventListener('click', async () => {
     if(!validar()) return;
+    if(!navigator.share){ aviso('Compartilhamento não disponível neste navegador. Use "Copiar texto".'); return; }
     registrar();
-    // Sem número: o WhatsApp abre a lista de conversas (contatos e grupos)
-    abrirWhatsApp(`https://wa.me/?text=${encodeURIComponent(texto())}`);
+    try{ await navigator.share({ text: texto() }); }
+    catch(e){ if(e && e.name !== 'AbortError') aviso('Não foi possível compartilhar. Use "Copiar texto".'); }
   });
 
   $('btnCopiar').addEventListener('click', async () => {
@@ -194,15 +234,23 @@
   });
 
   $('btnSalvar').addEventListener('click', () => {
-    const n = $('numero').value.replace(/\D/g,'');
-    if(n.length < 10){ aviso('Número inválido. Use DDI + DDD + número.'); return; }
-    store.setItem(K_NUM, n); $('numero').value = n; aviso('Número salvo!', true);
+    const l = separarEmails($('emails').value);
+    if(!l.length){ aviso('Informe pelo menos um e-mail.'); return; }
+    const invalidos = l.filter(e => !RE_EMAIL.test(e));
+    if(invalidos.length){ aviso('E-mail inválido: ' + invalidos.join(', ')); return; }
+    const unicos = [...new Set(l)];
+    store.setItem(K_EMAILS, unicos.join('\n'));
+    store.setItem(K_NOME, $('nomeChat').value.trim());
+    $('emails').value = unicos.join('\n');
+    mostrarDestino();
+    aviso('Configurações salvas!', true);
   });
 
   document.querySelectorAll('#f input').forEach(i => i.addEventListener('input', () => { aviso(''); atualizar(); }));
-  $('numero').value = store.getItem(K_NUM) || '';
+  $('emails').value = emailsSalvos().join('\n');
+  $('nomeChat').value = store.getItem(K_NOME) || '';
   $('datahora').value = agoraLocal();
-  preencherDatalists(); atualizar();
+  preencherDatalists(); mostrarDestino(); atualizar();
 })();
 </script>
 </body>
