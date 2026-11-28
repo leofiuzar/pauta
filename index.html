@@ -58,6 +58,10 @@
   <input id="cinegrafista" class="maiuscula" list="lst-cine" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <datalist id="lst-cine"></datalist>
 
+  <label for="tecnicocot">Técnico COT</label>
+  <input id="tecnicocot" class="maiuscula" list="lst-cot" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <datalist id="lst-cot"></datalist>
+
   <label for="datahora">Data e hora</label>
   <input id="datahora" type="datetime-local">
 
@@ -88,13 +92,13 @@
   <button type="button" class="btn sec" id="btnSalvar">Salvar configurações</button>
 </details>
 
-<div class="versao">Versão 5 · campos em MAIÚSCULAS</div>
+<div class="versao">Versão 6 · com Técnico COT</div>
 
 <script>
 (function(){
   const $ = id => document.getElementById(id);
   const K_EMAILS = 'pauta_teams_emails', K_NOME = 'pauta_teams_nome';
-  const K_REP = 'pauta_reporters', K_CINE = 'pauta_cines';
+  const K_REP = 'pauta_reporters', K_CINE = 'pauta_cines', K_COT = 'pauta_tecnicos_cot';
   const msg = $('msg');
   const RE_EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
@@ -143,7 +147,7 @@
   function up(v){ return (v || '').toLocaleUpperCase('pt-BR'); }
 
   // Força MAIÚSCULAS enquanto digita, mantendo a posição do cursor
-  const CAMPOS_MAIUSCULOS = ['retranca','reporter','cinegrafista'];
+  const CAMPOS_MAIUSCULOS = ['retranca','reporter','cinegrafista','tecnicocot'];
   let compondo = false;
   function forcarMaiuscula(el){
     const convertido = up(el.value);
@@ -171,6 +175,7 @@
   function preencherDatalists(){
     $('lst-reporter').innerHTML = lerLista(K_REP).map(n => `<option value="${esc(n)}">`).join('');
     $('lst-cine').innerHTML = lerLista(K_CINE).map(n => `<option value="${esc(n)}">`).join('');
+    $('lst-cot').innerHTML = lerLista(K_COT).map(n => `<option value="${esc(n)}">`).join('');
   }
 
   // Destinatários
@@ -192,25 +197,27 @@
       retranca: up($('retranca').value.trim()),
       reporter: up($('reporter').value.trim()),
       cine: up($('cinegrafista').value.trim()),
+      cot: up($('tecnicocot').value.trim()),
       dh: $('datahora').value
     };
   }
   function texto(){
     const d = dados();
-    return `📋 PAUTA\n\nRetranca: ${d.retranca}\nRepórter: ${d.reporter}\nRepórter cinematográfico: ${d.cine}\nData e hora: ${fmtData(d.dh)}`;
+    return `📋 PAUTA\n\nRetranca: ${d.retranca}\nRepórter: ${d.reporter}\nRepórter cinematográfico: ${d.cine}\nTécnico COT: ${d.cot}\nData e hora: ${fmtData(d.dh)}`;
   }
   function validar(){
     const d = dados(); const falta = [];
     if(!d.retranca) falta.push('Retranca');
     if(!d.reporter) falta.push('Repórter');
     if(!d.cine) falta.push('Repórter cinematográfico');
+    if(!d.cot) falta.push('Técnico COT');
     if(!d.dh) falta.push('Data e hora');
     if(falta.length){ aviso('Preencha: ' + falta.join(', ')); return false; }
     return true;
   }
   function aviso(t, ok){ msg.textContent = t; msg.className = 'msg' + (ok ? ' ok' : ''); }
   function atualizar(){ $('preview').textContent = texto(); }
-  function registrar(){ const d = dados(); salvarNaLista(K_REP, d.reporter); salvarNaLista(K_CINE, d.cine); preencherDatalists(); }
+  function registrar(){ const d = dados(); salvarNaLista(K_REP, d.reporter); salvarNaLista(K_CINE, d.cine); salvarNaLista(K_COT, d.cot); preencherDatalists(); }
 
   // Link oficial do Teams: abre o chat com a mensagem já escrita (o envio é confirmado pelo usuário)
   function linkTeams(){
@@ -256,7 +263,7 @@
   });
 
   $('btnLimpar').addEventListener('click', () => {
-    ['retranca','reporter','cinegrafista'].forEach(id => $(id).value = '');
+    CAMPOS_MAIUSCULOS.forEach(id => $(id).value = '');
     $('datahora').value = agoraLocal(); aviso(''); atualizar();
   });
 
