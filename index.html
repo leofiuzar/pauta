@@ -36,6 +36,7 @@
   pre{white-space:pre-wrap;font-family:inherit;font-size:14px;background:var(--bg);border-radius:10px;padding:12px;margin:0}
   details summary{cursor:pointer;font-weight:600}
   small{color:var(--mut);display:block;margin-top:6px}
+  .versao{font-size:12px;color:var(--mut);text-align:center;margin-top:18px}
 </style>
 </head>
 <body>
@@ -86,6 +87,8 @@
 
   <button type="button" class="btn sec" id="btnSalvar">Salvar configurações</button>
 </details>
+
+<div class="versao">Versão 5 · campos em MAIÚSCULAS</div>
 
 <script>
 (function(){
@@ -272,10 +275,14 @@
 
   CAMPOS_MAIUSCULOS.forEach(id => {
     const el = $(id);
+    // Garante o estilo em MAIÚSCULAS mesmo se o CSS não for aplicado
+    el.style.textTransform = 'uppercase';
     el.addEventListener('compositionstart', () => { compondo = true; });
     el.addEventListener('compositionend', () => { compondo = false; forcarMaiuscula(el); atualizar(); });
     el.addEventListener('input', () => { if(!compondo) forcarMaiuscula(el); });
+    el.addEventListener('keyup', () => { if(!compondo) forcarMaiuscula(el); });
     el.addEventListener('change', () => { forcarMaiuscula(el); atualizar(); });
+    el.addEventListener('blur', () => { forcarMaiuscula(el); atualizar(); });
   });
   document.querySelectorAll('#f input').forEach(i => i.addEventListener('input', () => { aviso(''); atualizar(); }));
   $('emails').value = emailsSalvos().join('\n');
