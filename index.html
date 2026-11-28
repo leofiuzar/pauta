@@ -20,6 +20,8 @@
   .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-top:14px}
   label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 6px}
   label:first-child{margin-top:0}
+  .maiuscula{text-transform:uppercase}
+  .maiuscula::placeholder{text-transform:none}
   input,textarea{width:100%;font-size:17px;padding:12px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--tx);font-family:inherit}
   textarea{resize:vertical;min-height:90px}
   input:focus,textarea:focus{outline:2px solid var(--teams);border-color:transparent}
@@ -45,14 +47,14 @@
 
 <form id="f" class="card" novalidate>
   <label for="retranca">Retranca da matéria</label>
-  <input id="retranca" autocomplete="off" autocapitalize="characters" placeholder="Ex.: CHUVA BH">
+  <input id="retranca" class="maiuscula" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: CHUVA BH">
 
   <label for="reporter">Repórter</label>
-  <input id="reporter" list="lst-reporter" autocomplete="off" autocapitalize="words">
+  <input id="reporter" class="maiuscula" list="lst-reporter" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <datalist id="lst-reporter"></datalist>
 
   <label for="cinegrafista">Repórter cinematográfico</label>
-  <input id="cinegrafista" list="lst-cine" autocomplete="off" autocapitalize="words">
+  <input id="cinegrafista" class="maiuscula" list="lst-cine" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <datalist id="lst-cine"></datalist>
 
   <label for="datahora">Data e hora</label>
@@ -134,10 +136,32 @@
     const [a,m,d] = data.split('-');
     return `${d}/${m}/${a} às ${hora}`;
   }
-  function lerLista(k){ try{ return JSON.parse(store.getItem(k)) || []; }catch(e){ return []; } }
+  // Converte para MAIÚSCULAS (com acentos corretos em português)
+  function up(v){ return (v || '').toLocaleUpperCase('pt-BR'); }
+
+  // Força MAIÚSCULAS enquanto digita, mantendo a posição do cursor
+  const CAMPOS_MAIUSCULOS = ['retranca','reporter','cinegrafista'];
+  let compondo = false;
+  function forcarMaiuscula(el){
+    const convertido = up(el.value);
+    if(convertido === el.value) return;
+    const ini = el.selectionStart, fim = el.selectionEnd;
+    el.value = convertido;
+    try{ el.setSelectionRange(ini, fim); }catch(e){}
+  }
+
+  function lerLista(k){
+    let l = [];
+    try{ l = JSON.parse(store.getItem(k)) || []; }catch(e){ l = []; }
+    // Converte nomes antigos salvos em minúsculas e remove duplicados
+    const vistos = new Set(), saida = [];
+    l.map(up).forEach(n => { if(n && !vistos.has(n)){ vistos.add(n); saida.push(n); } });
+    return saida;
+  }
   function salvarNaLista(k, valor){
     if(!valor) return;
-    const l = lerLista(k).filter(x => x.toLowerCase() !== valor.toLowerCase());
+    valor = up(valor);
+    const l = lerLista(k).filter(x => x !== valor);
     l.unshift(valor); store.setItem(k, JSON.stringify(l.slice(0,30)));
   }
   function esc(s){ return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
@@ -162,9 +186,9 @@
 
   function dados(){
     return {
-      retranca: $('retranca').value.trim().toUpperCase(),
-      reporter: $('reporter').value.trim(),
-      cine: $('cinegrafista').value.trim(),
+      retranca: up($('retranca').value.trim()),
+      reporter: up($('reporter').value.trim()),
+      cine: up($('cinegrafista').value.trim()),
       dh: $('datahora').value
     };
   }
@@ -246,6 +270,13 @@
     aviso('Configurações salvas!', true);
   });
 
+  CAMPOS_MAIUSCULOS.forEach(id => {
+    const el = $(id);
+    el.addEventListener('compositionstart', () => { compondo = true; });
+    el.addEventListener('compositionend', () => { compondo = false; forcarMaiuscula(el); atualizar(); });
+    el.addEventListener('input', () => { if(!compondo) forcarMaiuscula(el); });
+    el.addEventListener('change', () => { forcarMaiuscula(el); atualizar(); });
+  });
   document.querySelectorAll('#f input').forEach(i => i.addEventListener('input', () => { aviso(''); atualizar(); }));
   $('emails').value = emailsSalvos().join('\n');
   $('nomeChat').value = store.getItem(K_NOME) || '';
